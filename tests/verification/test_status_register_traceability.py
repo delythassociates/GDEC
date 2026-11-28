@@ -78,8 +78,8 @@ class TestStatusRegisterTraceability:
 
         # Check summary counts
         summary = loaded["status_summary"]
-        assert summary["NUMERICALLY VERIFIED"] == 16
-        assert summary["TESTED"] == 8
+        assert summary["NUMERICALLY VERIFIED"] == 22
+        assert summary["TESTED"] == 10
         assert sum(summary.values()) == loaded["total_capabilities"]
 
     def test_every_capability_has_traceable_fields(self):

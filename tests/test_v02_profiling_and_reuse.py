@@ -2,6 +2,8 @@
 Tests for Runtime Profiler and Factorization Reuse (v0.2).
 """
 
+from pathlib import Path
+
 from gdec.compiler import GDECCompiler
 from gdec.benchmark.profiling import RuntimeProfiler
 from gdec.fem.mesh import GDECMesh
@@ -9,8 +11,11 @@ from gdec.fem.elasticity import ConstitutiveTensor, LinearElasticitySolver
 from gdec.fem.boundary_conditions import parse_boundary_conditions, parse_loads
 
 
+_CANTILEVER_GDC = str(Path(__file__).resolve().parents[1] / "examples" / "cantilever.gdc")
+
+
 def test_factorization_reuse_speedup_and_accuracy():
-    comp = GDECCompiler().compile_file("examples/cantilever.gdc")
+    comp = GDECCompiler().compile_file(_CANTILEVER_GDC)
     geo = comp.ir.geometry
     mat = comp.ir.material
     c = ConstitutiveTensor.from_properties(
@@ -41,8 +46,11 @@ def test_factorization_reuse_speedup_and_accuracy():
 
 
 def test_runtime_profiler():
-    comp = GDECCompiler().compile_file("examples/cantilever.gdc")
-    prof = RuntimeProfiler.profile(comp.ir, grid_size=(15, 6), repetitions=2)
+    comp = GDECCompiler().compile_file(_CANTILEVER_GDC)
+    # Use a 40x15 mesh (1200 DOFs) with 5 repetitions (after internal warmup) so
+    # sparse LU factorization reuse dominates sub-millisecond OS scheduling/GC jitter
+    # and the odd-sample median rejects single-iteration outliers.
+    prof = RuntimeProfiler.profile(comp.ir, grid_size=(40, 15), repetitions=5)
 
     assert prof.dofs > 0
     assert "Mesh Generation" in prof.stages
@@ -50,4 +58,5 @@ def test_runtime_profiler():
     assert "Sparse Factorization" in prof.stages
     assert "Primal Solve" in prof.stages
     assert "Adjoint Solve" in prof.stages
+    assert prof.factorization_reuse_baseline_ms > prof.factorization_reuse_optimized_ms
     assert prof.factorization_reuse_speedup > 1.0
