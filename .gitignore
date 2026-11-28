@@ -28,6 +28,7 @@ ENV/
 # Testing and coverage caches
 .pytest_cache/
 .coverage
+coverage.json
 htmlcov/
 
 # IDE and editor settings

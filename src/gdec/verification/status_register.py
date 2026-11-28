@@ -10,6 +10,7 @@ import os
 import platform
 import subprocess
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -32,7 +33,7 @@ class CapabilityEntry:
     notes: str
 
 
-# Canonical registry mapping 1-to-1 with docs/GDEC_ENGINEERING_STATUS.md
+# Canonical capability registry spanning core subsystems and WP2 verification suites.
 SYSTEM_CAPABILITIES: List[CapabilityEntry] = [
     # 2.1 Compiler and Language Frontend
     CapabilityEntry(
@@ -370,6 +371,130 @@ SYSTEM_CAPABILITIES: List[CapabilityEntry] = [
         verification_criteria="Canonical EIR SHA-256 hash is invariant to dictionary key ordering, whitespace variations, and equivalent float representations.",
         notes="SHA-256 hash invariant across dict order, line endings, and equivalent units.",
     ),
+
+    # 2.6 WP2 Reference Benchmarks, MMS & Verification Gate Suites
+    CapabilityEntry(
+        capability_id="fem_ref05_lame_thick_cylinder",
+        name="REF-05 Lame Thick Cylinder (Plane Stress & Plane Strain)",
+        subsystem="fem",
+        claimed_status="NUMERICALLY VERIFIED",
+        evidence_path="tests/verification/test_reference_library.py",
+        test_files=["tests/verification/test_reference_library.py"],
+        required_test_node_ids=[
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_05_lame_cylinder_plane_stress",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_05_lame_cylinder_plane_strain",
+        ],
+        verification_criteria="Lame pressurized thick-cylinder radial displacement and radial/hoop/axial stress profiles converge at O(h^2) displacement and O(h) stress rates under both plane stress and plane strain.",
+        notes="REF-05 reference benchmark in test_reference_library.py.",
+    ),
+    CapabilityEntry(
+        capability_id="fem_ref06_kirsch_plate_hole",
+        name="REF-06 Kirsch Plate-with-Hole Stress Concentration",
+        subsystem="fem",
+        claimed_status="NUMERICALLY VERIFIED",
+        evidence_path="tests/verification/test_reference_library.py",
+        test_files=["tests/verification/test_reference_library.py"],
+        required_test_node_ids=[
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_06_plate_with_hole_stress_concentration",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_06_kirsch_input_traction_sensitivity",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_06_kirsch_reference_formulation_sensitivity",
+        ],
+        verification_criteria="Kirsch infinite-plate circular-hole stress concentration converges to Kt = 3.000 within 0.10% and rejects +15% traction and mismatched constitutive defects.",
+        notes="REF-06 reference benchmark and sensitivity checks in test_reference_library.py.",
+    ),
+    CapabilityEntry(
+        capability_id="fem_reference_problem_library",
+        name="Traceable Reference Problem Library (REF-01..REF-08)",
+        subsystem="fem",
+        claimed_status="NUMERICALLY VERIFIED",
+        evidence_path="tests/verification/test_reference_library.py",
+        test_files=["tests/verification/test_reference_library.py"],
+        required_test_node_ids=[
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_reference_catalog_integrity",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_01_constant_strain_patch_test",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_02_uniaxial_tension_bar",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_03_timoshenko_cantilever",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_04_manufactured_pure_bending",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_07_l_shaped_domain_singular",
+            "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_08_rigid_body_nullspace",
+        ],
+        verification_criteria="All 8 traceable reference problems pass analytical, convergence, singularity, and rigid-body nullspace checks.",
+        notes="Covers catalog integrity and REF-01..04, REF-07, REF-08 alongside dedicated REF-05/REF-06 entries.",
+    ),
+    CapabilityEntry(
+        capability_id="fem_elasticity_mms_convergence",
+        name="Production Elasticity MMS Convergence Order",
+        subsystem="fem",
+        claimed_status="NUMERICALLY VERIFIED",
+        evidence_path="tests/verification/test_elasticity_mms_convergence.py",
+        test_files=["tests/verification/test_elasticity_mms_convergence.py"],
+        required_test_node_ids=[
+            "tests/verification/test_elasticity_mms_convergence.py::test_gdec_p1_elasticity_mms_convergence_order[plane_stress]",
+            "tests/verification/test_elasticity_mms_convergence.py::test_gdec_p1_elasticity_mms_convergence_order[plane_strain]",
+        ],
+        verification_criteria="Production LinearElasticitySolver.solve() achieves O(h^2) L2 and O(h^1) H1 seminorm convergence (R^2 >= 0.99) for both plane_stress and plane_strain.",
+        notes="Exercises production GDECMesh, ConstitutiveTensor, and LinearElasticitySolver.",
+    ),
+    CapabilityEntry(
+        capability_id="fem_convergence_order_verification",
+        name="Scalar MMS & Singularity Convergence Order",
+        subsystem="fem",
+        claimed_status="NUMERICALLY VERIFIED",
+        evidence_path="tests/verification/test_convergence_order.py",
+        test_files=["tests/verification/test_convergence_order.py"],
+        required_test_node_ids=[
+            "tests/verification/test_convergence_order.py::TestMeshConvergenceAndObservedOrder::test_smooth_mms_convergence_l2_and_h1",
+            "tests/verification/test_convergence_order.py::TestMeshConvergenceAndObservedOrder::test_reentrant_corner_singularity_rate_degradation",
+            "tests/verification/test_convergence_order.py::TestMeshConvergenceAndObservedOrder::test_fit_convergence_rate_edge_cases",
+        ],
+        verification_criteria="Log-log regression confirms O(h^2) L2 / O(h) H1 smooth convergence and degraded 4/3 L2 order on 3pi/2 re-entrant corner.",
+        notes="Provides fit_convergence_rate utility and scalar asymptotic convergence checks.",
+    ),
+    CapabilityEntry(
+        capability_id="estimator_adaptive_qoi_dof_regression",
+        name="Adaptive QoI Error-vs-DOF Trajectory Regression",
+        subsystem="estimator",
+        claimed_status="NUMERICALLY VERIFIED",
+        evidence_path="tests/verification/test_adaptive_qoi_regression.py",
+        test_files=["tests/verification/test_adaptive_qoi_regression.py"],
+        required_test_node_ids=[
+            "tests/verification/test_adaptive_qoi_regression.py::test_adaptive_qoi_dof_regression_against_locked_baseline",
+        ],
+        verification_criteria="Deterministic DWR adaptive refinement sequence matches locked DOF and QoI-error trajectory without regression.",
+        notes="Compares live adaptive trajectory against research/wp2/adaptive_qoi_dof_baseline.json.",
+    ),
+    CapabilityEntry(
+        capability_id="fem_coverage_ratcheting_gate",
+        name="Ratcheting Branch Coverage Gate",
+        subsystem="fem",
+        claimed_status="TESTED",
+        evidence_path="tests/verification/test_coverage_gate.py",
+        test_files=["tests/verification/test_coverage_gate.py"],
+        required_test_node_ids=[
+            "tests/verification/test_coverage_gate.py::test_coverage_below_floor_fails",
+            "tests/verification/test_coverage_gate.py::test_coverage_equal_to_floor_passes",
+            "tests/verification/test_coverage_gate.py::test_coverage_above_floor_passes",
+            "tests/verification/test_coverage_gate.py::test_missing_or_malformed_coverage_data_fails",
+        ],
+        verification_criteria="Branch coverage ratcheting gate fails closed on regressions, missing files, malformed JSON, or zero-branch payloads.",
+        notes="Verifies scripts/check_branch_coverage.py gate semantics.",
+    ),
+    CapabilityEntry(
+        capability_id="fem_mutation_resilience_gate",
+        name="Mutation Resilience & Classification Gate",
+        subsystem="fem",
+        claimed_status="TESTED",
+        evidence_path="tests/verification/test_mutation_resilience.py",
+        test_files=["tests/verification/test_mutation_resilience.py"],
+        required_test_node_ids=[
+            "tests/verification/test_mutation_resilience.py::TestMutationResilience::test_full_mutation_suite_100_percent_kill_rate",
+            "tests/verification/test_mutation_resilience.py::TestMutationRunnerClassification::test_runner_genuine_assertion_failure_produces_killed",
+            "tests/verification/test_mutation_resilience.py::TestMutationRunnerClassification::test_runner_teardown_error_produces_error",
+            "tests/verification/test_mutation_resilience.py::TestBaselineValidation::test_failed_unmutated_baseline_aborts_campaign",
+        ],
+        verification_criteria="Mutation suite achieves 100% kill rate and strictly distinguishes KILLED, SURVIVED, INVALID_MUTANT, ERROR, and INVALID_BASELINE.",
+        notes="Verifies mutation_harness.py and run_mutation_campaign.py classification.",
+    ),
 ]
 
 
@@ -384,10 +509,22 @@ STATUS_HIERARCHY = [
 STATUS_RANK = {s: i for i, s in enumerate(STATUS_HIERARCHY)}
 
 
+_PACKAGE_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+
+
+def resolve_repo_dir(repo_dir: Optional[str] = None) -> str:
+    """Resolve the repository root directory independently of os.getcwd()."""
+    if repo_dir is not None:
+        return os.path.abspath(repo_dir)
+    return _PACKAGE_REPO_ROOT
+
+
 class PytestCollector:
     """In-process pytest plugin to capture executed test nodeids, collection errors, and exit status."""
+
     def __init__(self):
         self.results: Dict[str, str] = {}  # normalized nodeid -> "PASS" | "FAIL" | "SKIP"
+        self.failure_phases: Dict[str, str] = {}  # normalized nodeid -> "setup" | "call" | "teardown"
         self.collection_errors: List[str] = []
         self.exit_code: int = 0
 
@@ -397,18 +534,30 @@ class PytestCollector:
 
     def pytest_runtest_logreport(self, report):
         norm_nodeid = report.nodeid.replace("\\", "/")
-        if report.when == "call":
-            if report.passed:
-                self.results[norm_nodeid] = "PASS"
-            elif report.failed:
-                self.results[norm_nodeid] = "FAIL"
-            elif report.skipped:
-                self.results[norm_nodeid] = "SKIP"
-        elif report.when == "setup":
+        if report.when == "setup":
             if report.failed:
                 self.results[norm_nodeid] = "FAIL"
+                self.failure_phases.setdefault(norm_nodeid, "setup")
             elif report.skipped:
-                self.results[norm_nodeid] = "SKIP"
+                self.results.setdefault(norm_nodeid, "SKIP")
+        elif report.when == "call":
+            if report.failed:
+                self.results[norm_nodeid] = "FAIL"
+                self.failure_phases.setdefault(norm_nodeid, "call")
+            elif report.skipped:
+                if self.results.get(norm_nodeid) != "FAIL":
+                    self.results[norm_nodeid] = "SKIP"
+            elif report.passed:
+                if self.results.get(norm_nodeid) != "FAIL":
+                    self.results[norm_nodeid] = "PASS"
+        elif report.when == "teardown":
+            if report.failed:
+                # Teardown failure after a passing call must mark the test as FAIL, never PASS.
+                self.results[norm_nodeid] = "FAIL"
+                self.failure_phases.setdefault(norm_nodeid, "teardown")
+            elif report.skipped:
+                if self.results.get(norm_nodeid) != "FAIL":
+                    self.results[norm_nodeid] = "SKIP"
 
     def pytest_sessionfinish(self, session, exitstatus):
         self.exit_code = int(exitstatus)
@@ -418,13 +567,83 @@ class GitInspectionError(RuntimeError):
     """Raised when Git repository inspection fails or repository state cannot be verified."""
 
 
-def collect_live_test_results(test_files: Optional[List[str]] = None) -> Tuple[Dict[str, str], List[str], int]:
-    """Execute pytest on target files and collect live outcomes for every individual test."""
-    import pytest
-    collector = PytestCollector()
-    args = test_files if test_files else ["tests/"]
-    pytest.main(args + ["-q"], plugins=[collector])
-    return collector.results, collector.collection_errors, collector.exit_code
+def collect_live_test_results(
+    test_files: Optional[List[str]] = None,
+    repo_dir: Optional[str] = None,
+) -> Tuple[Dict[str, str], List[str], int]:
+    """Execute pytest on target files in repo_dir via an isolated subprocess and collect live outcomes."""
+    resolved_repo = resolve_repo_dir(repo_dir)
+    targets = list(test_files) if test_files is not None else ["tests/"]
+    abs_targets = [
+        tf if os.path.isabs(tf) else os.path.join(resolved_repo, tf)
+        for tf in targets
+    ]
+    rel_targets: List[str] = []
+    for t in abs_targets:
+        abs_t = os.path.abspath(t)
+        if abs_t == resolved_repo or abs_t.startswith(resolved_repo + os.sep):
+            rel_targets.append(os.path.relpath(abs_t, resolved_repo).replace("\\", "/"))
+        else:
+            rel_targets.append(abs_t)
+
+    pytest_args = rel_targets + ["--rootdir", resolved_repo, "-p", "no:cacheprovider", "-q"]
+    pyproject_path = os.path.join(resolved_repo, "pyproject.toml")
+    if os.path.isfile(pyproject_path):
+        pytest_args.extend(["-c", pyproject_path])
+
+    package_src_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    repo_src_dir = os.path.join(resolved_repo, "src")
+    env = os.environ.copy()
+    pythonpath_entries = [package_src_dir]
+    if os.path.isdir(repo_src_dir) and os.path.abspath(repo_src_dir) != package_src_dir:
+        pythonpath_entries.insert(0, os.path.abspath(repo_src_dir))
+    if env.get("PYTHONPATH"):
+        pythonpath_entries.append(env["PYTHONPATH"])
+    env["PYTHONPATH"] = os.pathsep.join(pythonpath_entries)
+
+    fd, out_json_path = tempfile.mkstemp(prefix="gdec_pytest_collect_", suffix=".json")
+    os.close(fd)
+
+    runner_code = (
+        "import json, sys, pytest\n"
+        "from gdec.verification.status_register import PytestCollector\n"
+        "collector = PytestCollector()\n"
+        "args = json.loads(sys.argv[1])\n"
+        "out_path = sys.argv[2]\n"
+        "exit_code = pytest.main(args, plugins=[collector])\n"
+        "payload = {\n"
+        "    'results': collector.results,\n"
+        "    'collection_errors': collector.collection_errors,\n"
+        "    'exit_code': int(collector.exit_code or exit_code),\n"
+        "}\n"
+        "with open(out_path, 'w', encoding='utf-8') as f:\n"
+        "    json.dump(payload, f)\n"
+    )
+
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", runner_code, json.dumps(pytest_args), out_json_path],
+            cwd=resolved_repo,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if os.path.exists(out_json_path) and os.path.getsize(out_json_path) > 0:
+            with open(out_json_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return (
+                dict(data.get("results", {})),
+                list(data.get("collection_errors", [])),
+                int(data.get("exit_code", proc.returncode)),
+            )
+        err_msg = (proc.stderr or proc.stdout or f"Subprocess exited with code {proc.returncode}").strip()
+        return {}, [f"Pytest collection/execution subprocess failed: {err_msg}"], int(proc.returncode or 1)
+    finally:
+        if os.path.exists(out_json_path):
+            try:
+                os.remove(out_json_path)
+            except OSError:
+                pass
 
 
 def get_git_info(repo_dir: Optional[str] = None, fail_fast: bool = False) -> Dict[str, Any]:
@@ -434,7 +653,7 @@ def get_git_info(repo_dir: Optional[str] = None, fail_fast: bool = False) -> Dic
     and marks git inspection as failed (git_valid=False).
     Never silently converts Git failures into clean/unknown status.
     """
-    cwd = repo_dir if repo_dir else os.getcwd()
+    cwd = resolve_repo_dir(repo_dir)
     git_errors: List[str] = []
 
     try:
@@ -553,18 +772,33 @@ def generate_status_register(
     Computes demonstrated_status strictly from required test execution outcomes.
     No subsystem or name heuristics are used.
     """
-    git_info = get_git_info(repo_dir=repo_dir)
+    resolved_repo = resolve_repo_dir(repo_dir)
+    git_info = get_git_info(repo_dir=resolved_repo)
     provenance_info = get_provenance_info()
     env_info = get_environment_info()
     now_iso = datetime.now(timezone.utc).isoformat()
 
-    live_coll_errors: List[str] = collection_errors or []
+    live_coll_errors: List[str] = list(collection_errors) if collection_errors else []
     live_exit_code: int = exit_code
 
     # Collect live test execution results across test files if requested
     if test_results is None and run_tests:
-        all_test_files = sorted(list(set(tf for cap in SYSTEM_CAPABILITIES for tf in cap.test_files if os.path.exists(tf))))
-        live_test_results, live_coll_errors, live_exit_code = collect_live_test_results(all_test_files)
+        all_test_files = sorted(
+            {
+                tf
+                for cap in SYSTEM_CAPABILITIES
+                for tf in cap.test_files
+                if os.path.exists(os.path.join(resolved_repo, tf))
+            }
+        )
+        if all_test_files:
+            live_test_results, live_coll_errors, live_exit_code = collect_live_test_results(
+                all_test_files, repo_dir=resolved_repo
+            )
+        else:
+            live_test_results = {}
+            live_coll_errors.append("No capability test files found under repository directory.")
+            live_exit_code = 5
     else:
         live_test_results = test_results or {}
 
@@ -573,7 +807,7 @@ def generate_status_register(
 
     capabilities_data = []
     for cap in SYSTEM_CAPABILITIES:
-        all_tests_exist = all(os.path.exists(tf) for tf in cap.test_files)
+        all_tests_exist = all(os.path.exists(os.path.join(resolved_repo, tf)) for tf in cap.test_files)
 
         # Check required test node IDs
         required_nodes = [rn.replace("\\", "/") for rn in cap.required_test_node_ids]
@@ -582,10 +816,11 @@ def generate_status_register(
             if rn in norm_live_results:
                 matched_required[rn] = norm_live_results[rn]
 
-        # Also collect all executed tests from capability test_files for reporting
+        # Also collect all executed tests from capability test_files using exact file-prefix matching
+        norm_cap_files = [tf.replace("\\", "/") for tf in cap.test_files]
         matching_file_tests: Dict[str, str] = {}
         for nodeid, status in norm_live_results.items():
-            if any(tf.replace("\\", "/") in nodeid for tf in cap.test_files):
+            if any(nodeid == tf or nodeid.startswith(tf + "::") for tf in norm_cap_files):
                 matching_file_tests[nodeid] = status
 
         executed_test_ids = list(matching_file_tests.keys())
@@ -593,18 +828,18 @@ def generate_status_register(
         failed_test_ids = [nid for nid, st in matching_file_tests.items() if st == "FAIL"]
         skipped_test_ids = [nid for nid, st in matching_file_tests.items() if st == "SKIP"]
 
-        # Derive state strictly from required_nodes
+        # Derive state strictly from required_nodes and any failures in cap.test_files
         req_passed = [rn for rn in required_nodes if matched_required.get(rn) == "PASS"]
         req_failed = [rn for rn in required_nodes if matched_required.get(rn) == "FAIL"]
         req_skipped = [rn for rn in required_nodes if matched_required.get(rn) == "SKIP"]
         req_missing = [rn for rn in required_nodes if rn not in matched_required]
 
-        if not all_tests_exist or len(req_missing) == len(required_nodes):
-            execution_state = "NOT_RUN"
-            demonstrated_status = "PLANNED"
-        elif len(req_failed) > 0:
+        if len(req_failed) > 0 or len(failed_test_ids) > 0:
             execution_state = "FAIL"
             demonstrated_status = "FAILED"
+        elif not all_tests_exist or len(req_missing) == len(required_nodes):
+            execution_state = "NOT_RUN"
+            demonstrated_status = "PLANNED"
         elif len(req_skipped) > 0 and len(req_passed) == 0:
             execution_state = "SKIPPED"
             demonstrated_status = "SKIPPED"
@@ -681,7 +916,8 @@ def verify_traceability(
     4. Fails if claimed status exceeds rigorously demonstrated status.
     5. Fails if any required test did not execute, failed, or was skipped.
     """
-    live_git = get_git_info(repo_dir=repo_dir)
+    resolved_repo = resolve_repo_dir(repo_dir)
+    live_git = get_git_info(repo_dir=resolved_repo)
 
     # 0. Fail closed on Git inspection errors
     if not live_git.get("git_valid", False):
@@ -726,6 +962,14 @@ def verify_traceability(
     if on_disk_path and os.path.exists(on_disk_path):
         with open(on_disk_path, "r", encoding="utf-8") as f:
             disk_data = json.load(f)
+        if not disk_data.get("git", {}).get("git_valid", True):
+            raise TraceabilityVerificationError(
+                f"Committed status register at '{on_disk_path}' indicates invalid git inspection state."
+            )
+        if not allow_dirty and disk_data.get("git", {}).get("dirty", False):
+            raise TraceabilityVerificationError(
+                f"Committed status register at '{on_disk_path}' indicates dirty working tree state."
+            )
         disk_sha = disk_data.get("git", {}).get("commit_sha", "unknown")
         if not allow_stale:
             if disk_sha == "unknown":
@@ -737,6 +981,14 @@ def verify_traceability(
                     f"Committed status register at '{on_disk_path}' is stale: "
                     f"records commit '{disk_sha}', but current HEAD is '{current_sha}'."
                 )
+        if disk_data.get("collection_errors"):
+            raise TraceabilityVerificationError(
+                f"Committed status register at '{on_disk_path}' recorded collection errors."
+            )
+        if disk_data.get("pytest_exit_code", 0) != 0:
+            raise TraceabilityVerificationError(
+                f"Committed status register at '{on_disk_path}' recorded non-zero exit code: {disk_data.get('pytest_exit_code')}."
+            )
 
     # 3. Collection error / exit code check
     coll_errors = register_data.get("collection_errors", [])
@@ -775,6 +1027,20 @@ def verify_traceability(
                 f"Capability '{cid}' ({name}): test execution state is '{cap.get('test_execution_state')}' (expected 'PASS')"
             )
 
+        # Required test nodes must be non-empty and all passed
+        required_nodes = cap.get("required_test_node_ids", [])
+        if len(required_nodes) == 0:
+            failures.append(
+                f"Capability '{cid}' ({name}): no required_test_node_ids defined."
+            )
+
+        passed_required = set(cap.get("required_nodes_passed", []))
+        unpassed_required = [rn for rn in required_nodes if rn not in passed_required]
+        if unpassed_required:
+            failures.append(
+                f"Capability '{cid}' ({name}): required test node(s) not confirmed passed: {unpassed_required}"
+            )
+
         # Missing required test nodes
         if len(cap.get("required_nodes_missing", [])) > 0:
             failures.append(
@@ -787,16 +1053,25 @@ def verify_traceability(
                 f"Capability '{cid}' ({name}): {len(cap['required_nodes_skipped'])} required test node(s) were skipped: {cap['required_nodes_skipped']}"
             )
 
-        # Failed required test nodes
+        # Failed required test nodes or any failed test in capability test_files
         if len(cap.get("required_nodes_failed", [])) > 0:
             failures.append(
                 f"Capability '{cid}' ({name}): {len(cap['required_nodes_failed'])} required test node(s) failed: {cap['required_nodes_failed']}"
             )
 
-        # Must have at least 1 executed test
+        if len(cap.get("failed_test_ids", [])) > 0:
+            failures.append(
+                f"Capability '{cid}' ({name}): {len(cap['failed_test_ids'])} test(s) in capability test_files failed: {cap['failed_test_ids']}"
+            )
+
+        # Must have at least 1 executed and passed test
         if len(cap.get("executed_test_ids", [])) == 0:
             failures.append(
                 f"Capability '{cid}' ({name}): 0 tests were executed to support it."
+            )
+        elif len(cap.get("passed_test_ids", [])) == 0:
+            failures.append(
+                f"Capability '{cid}' ({name}): 0 tests passed to support it."
             )
 
     if failures:
