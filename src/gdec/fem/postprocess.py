@@ -5,8 +5,8 @@ and Von Mises stress for plane stress and plane strain.
 """
 
 from __future__ import annotations
-from dataclasses import dataclass
-from typing import Dict, Tuple
+from dataclasses import dataclass, field
+from typing import Dict, Optional, Tuple
 import numpy as np
 import skfem as fem
 
@@ -26,18 +26,29 @@ class PostprocessResult:
     tau_xy: np.ndarray          # element-wise shear stress (nelements,)
     von_mises: np.ndarray       # element-wise Von Mises stress (nelements,)
     nodal_von_mises: np.ndarray # nodal recovered Von Mises stress (nnodes,)
+    sigma_zz: np.ndarray = field(default_factory=lambda: np.array([], dtype=float))  # element-wise out-of-plane stress (nelements,)
 
 
 class PostProcessor:
     def __init__(self, constitutive: ConstitutiveTensor):
         self.c = constitutive
 
-    def _von_mises(self, sigma_xx: np.ndarray, sigma_yy: np.ndarray, tau_xy: np.ndarray) -> np.ndarray:
-        """Compute the 3D von Mises invariant for plane-stress or plane-strain fields."""
+    def _out_of_plane_stress(self, sigma_xx: np.ndarray, sigma_yy: np.ndarray) -> np.ndarray:
+        """Compute out-of-plane normal stress sigma_zz for plane strain or plane stress."""
         if self.c.assumption == "plane_strain":
-            sigma_zz = self.c.nu * (sigma_xx + sigma_yy)
-        else:
-            sigma_zz = np.zeros_like(sigma_xx)
+            return self.c.nu * (sigma_xx + sigma_yy)
+        return np.zeros_like(sigma_xx, dtype=float)
+
+    def _von_mises(
+        self,
+        sigma_xx: np.ndarray,
+        sigma_yy: np.ndarray,
+        tau_xy: np.ndarray,
+        sigma_zz: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
+        """Compute the 3D von Mises invariant for plane-stress or plane-strain fields."""
+        if sigma_zz is None:
+            sigma_zz = self._out_of_plane_stress(sigma_xx, sigma_yy)
 
         vm_sq = 0.5 * (
             (sigma_xx - sigma_yy) ** 2
@@ -69,8 +80,9 @@ class PostProcessor:
         s_xx = c11 * eps_11 + c12 * eps_22
         s_yy = c12 * eps_11 + c11 * eps_22
         s_xy = c33 * gamma_12
+        s_zz = self._out_of_plane_stress(s_xx, s_yy)
 
-        von_mises = self._von_mises(s_xx, s_yy, s_xy)
+        von_mises = self._von_mises(s_xx, s_yy, s_xy, sigma_zz=s_zz)
 
         # Recover nodal von Mises stress for smooth rendering
         areas = gdec_mesh.element_areas
@@ -96,4 +108,5 @@ class PostProcessor:
             tau_xy=s_xy,
             von_mises=von_mises,
             nodal_von_mises=nodal_von_mises,
+            sigma_zz=s_zz,
         )
