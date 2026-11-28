@@ -483,7 +483,7 @@ def mutate_function_ast(
 
     mod_ast = ast.Module(body=body, type_ignores=[])
     ast.fix_missing_locations(mod_ast)
-    code = compile(mod_ast, filename=f"{filepath}::<mutant:{qualname}>", mode="exec")
+    code = compile(mod_ast, filename=filepath, mode="exec")
 
     local_ns: Dict[str, Any] = {}
     exec(code, mod.__dict__, local_ns)
@@ -630,6 +630,7 @@ def run_mutation_trial_1_stiffness_constitutive() -> MutationResult:
 
     @contextmanager
     def _inject():
+        orig_descriptor = ConstitutiveTensor.__dict__["from_properties"]
         orig = ConstitutiveTensor.from_properties
         def mutated_from_properties(E, nu, assumption="plane_stress", thickness=1.0):
             return orig(2.0 * E, nu, assumption=assumption, thickness=thickness)
@@ -637,7 +638,7 @@ def run_mutation_trial_1_stiffness_constitutive() -> MutationResult:
         try:
             yield
         finally:
-            ConstitutiveTensor.from_properties = orig
+            ConstitutiveTensor.from_properties = orig_descriptor
 
     return evaluate_mutation_case(
         mutant_id="MUTANT-1-STIFFNESS-CONSTITUTIVE",
