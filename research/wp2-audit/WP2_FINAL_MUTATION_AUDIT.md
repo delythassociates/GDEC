@@ -63,4 +63,4 @@ Six mutants (`MUT-ITER-01`, `MUT-ITER-02`, `MUT-ITER-04`, `MUT-EIR-01`, `MUT-EIR
 | `MUT-DSE-05` | `gdec.dse.evaluator` | `SingleQoIEvaluator.evaluate` | `boundary` | `KILLED` | `AssertionError` | `tests/test_dse.py::test_evaluator_known_gaussian_calculation` |
 | `MUT-EIR-01` | `gdec.eir.expressions` | `_add_type` | `logical` | `KILLED` | `Failed` | `tests/eir/test_expression_typing.py::test_addition_requires_equal_dimensions` |
 | `MUT-EIR-02` | `gdec.eir.expressions` | `infer_expression_type` | `boundary` | `KILLED` | `Failed` | `tests/eir/test_adversarial_hardening.py::TestAdversarialFuzzing::test_deeply_nested_expression_rejected_with_typed_error` |
-| `MUT-EIR-03` | `gdec.eir.models` | `_identifier` | `boundary` | `KILLED` | `Failed` | `tests/eir/test_adversarial_hardening.py::TestAdversarialFuzzing::test_identifier_rejects_control_and_confusable_characters[foo/x00bar]` |
+| `MUT-EIR-03` | `gdec.eir.models` | `_identifier` | `boundary` | `KILLED` | `Failed` | `tests/eir/test_adversarial_hardening.py::TestAdversarialFuzzing::test_identifier_rejects_control_and_confusable_characters[foo\x00bar]` |
