@@ -98,11 +98,21 @@ class TestStage1CapabilityCoverageAndHygiene:
         ref05_nodes = set(by_id["fem_ref05_lame_thick_cylinder"].required_test_node_ids)
         assert "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_05_lame_cylinder_plane_stress" in ref05_nodes
         assert "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_05_lame_cylinder_plane_strain" in ref05_nodes
+        assert "tests/verification/test_wp2_stage1_constitutive.py::test_production_lame_cylinder_ref05_plane_stress_and_plane_strain[plane_stress]" in ref05_nodes
+        assert "tests/verification/test_wp2_stage1_constitutive.py::test_production_lame_cylinder_ref05_plane_stress_and_plane_strain[plane_strain]" in ref05_nodes
+        assert "tests/verification/test_wp2_stage1_constitutive.py::test_lame_plane_strain_vs_plane_stress_physical_consistency" in ref05_nodes
 
         ref06_nodes = set(by_id["fem_ref06_kirsch_plate_hole"].required_test_node_ids)
         assert "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_06_plate_with_hole_stress_concentration" in ref06_nodes
         assert "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_06_kirsch_input_traction_sensitivity" in ref06_nodes
         assert "tests/verification/test_reference_library.py::TestReferenceProblemLibrary::test_ref_06_kirsch_reference_formulation_sensitivity" in ref06_nodes
+        assert "tests/verification/test_wp2_stage1_kirsch.py::TestWP2Stage1Kirsch::test_production_pipeline_types_and_thickness_invariance" in ref06_nodes
+        assert "tests/verification/test_wp2_stage1_kirsch.py::TestWP2Stage1Kirsch::test_multimesh_convergence_displacements_stresses_and_crowns[plane_stress]" in ref06_nodes
+        assert "tests/verification/test_wp2_stage1_kirsch.py::TestWP2Stage1Kirsch::test_multimesh_convergence_displacements_stresses_and_crowns[plane_strain]" in ref06_nodes
+
+        mut_nodes = set(by_id["fem_mutation_resilience_gate"].required_test_node_ids)
+        assert "tests/verification/test_mutation_resilience.py::TestMutationResilience::test_full_mutation_suite_100_percent_kill_rate" in mut_nodes
+        assert "tests/verification/test_wp2_stage1_mutation.py::TestExpandedProductionMutationCampaign::test_campaign_covers_all_required_fem_modules_and_kills_100_percent" in mut_nodes
 
         mms_nodes = set(by_id["fem_elasticity_mms_convergence"].required_test_node_ids)
         assert "tests/verification/test_elasticity_mms_convergence.py::test_gdec_p1_elasticity_mms_convergence_order[plane_stress]" in mms_nodes
@@ -116,6 +126,9 @@ class TestStage1CapabilityCoverageAndHygiene:
             "tests/verification/test_adaptive_qoi_regression.py",
             "tests/verification/test_coverage_gate.py",
             "tests/verification/test_mutation_resilience.py",
+            "tests/verification/test_wp2_stage1_constitutive.py",
+            "tests/verification/test_wp2_stage1_kirsch.py",
+            "tests/verification/test_wp2_stage1_mutation.py",
         ]:
             assert expected_suite in all_test_files
 
@@ -388,3 +401,102 @@ class TestStage1NegativeRegisterChecks:
         nodeid, outcome = next(iter(collector.results.items()))
         assert outcome == "FAIL"
         assert collector.failure_phases[nodeid] == "teardown"
+
+
+class TestFinalCloseoutRegisterAndCleanliness:
+    def test_all_system_capabilities_resolve_to_real_files_and_node_ids(self):
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "--collect-only", "-q", "tests/"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr or proc.stdout
+        collected_nodes = {
+            line.strip().replace("\\", "/")
+            for line in proc.stdout.splitlines()
+            if "::" in line
+        }
+        for cap in SYSTEM_CAPABILITIES:
+            assert cap.test_files, f"{cap.capability_id} has no test_files"
+            for tf in cap.test_files:
+                assert (REPO_ROOT / tf).is_file(), f"{cap.capability_id} missing test file {tf}"
+            assert cap.required_test_node_ids, f"{cap.capability_id} has no required_test_node_ids"
+            for node_id in cap.required_test_node_ids:
+                assert node_id in collected_nodes, (
+                    f"{cap.capability_id} references uncollected node_id: {node_id}"
+                )
+
+    def test_verify_traceability_rejects_missing_node_id_or_file(self, tmp_path):
+        git_dir, live_sha = _make_clean_git_repo(tmp_path)
+
+        missing_node_cap = _valid_cap_dict()
+        missing_node_cap["required_nodes_missing"] = ["tests/test_nonexistent.py::test_missing"]
+        missing_node_reg = {
+            "git": {"commit_sha": live_sha, "dirty": False, "git_valid": True},
+            "collection_errors": [],
+            "pytest_exit_code": 0,
+            "capabilities": [missing_node_cap],
+        }
+        with pytest.raises(TraceabilityVerificationError, match="not executed"):
+            verify_traceability(missing_node_reg, repo_dir=str(git_dir))
+
+        missing_file_cap = _valid_cap_dict()
+        missing_file_cap["test_files_exist"] = False
+        missing_file_reg = {
+            "git": {"commit_sha": live_sha, "dirty": False, "git_valid": True},
+            "collection_errors": [],
+            "pytest_exit_code": 0,
+            "capabilities": [missing_file_cap],
+        }
+        with pytest.raises(TraceabilityVerificationError, match="required test files missing"):
+            verify_traceability(missing_file_reg, repo_dir=str(git_dir))
+
+    def test_repo_cleanliness_check_and_sabotage(self, tmp_path):
+        git_dir, _ = _make_clean_git_repo(tmp_path)
+        cleanliness_script = REPO_ROOT / "scripts" / "check_repo_cleanliness.py"
+        assert cleanliness_script.is_file()
+
+        clean = subprocess.run(
+            [sys.executable, str(cleanliness_script), "--repo-dir", str(git_dir)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert clean.returncode == 0, clean.stderr or clean.stdout
+
+        tracked = git_dir / "README.md"
+        tracked.write_text("modified\n", encoding="utf-8")
+        dirty_mod = subprocess.run(
+            [sys.executable, str(cleanliness_script), "--repo-dir", str(git_dir)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert dirty_mod.returncode == 1
+        assert "README.md" in (dirty_mod.stdout + dirty_mod.stderr)
+
+        subprocess.run(["git", "add", "README.md"], cwd=str(git_dir), check=True, capture_output=True)
+        dirty_staged = subprocess.run(
+            [sys.executable, str(cleanliness_script), "--repo-dir", str(git_dir)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert dirty_staged.returncode == 1
+        assert "README.md" in (dirty_staged.stdout + dirty_staged.stderr)
+
+        subprocess.run(["git", "reset", "HEAD", "--", "README.md"], cwd=str(git_dir), check=True, capture_output=True)
+        subprocess.run(["git", "checkout", "--", "README.md"], cwd=str(git_dir), check=True, capture_output=True)
+
+        untracked = git_dir / "stray_artifact.json"
+        untracked.write_text("{}\n", encoding="utf-8")
+        dirty_untracked = subprocess.run(
+            [sys.executable, str(cleanliness_script), "--repo-dir", str(git_dir)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert dirty_untracked.returncode == 1
+        assert "stray_artifact.json" in (dirty_untracked.stdout + dirty_untracked.stderr)

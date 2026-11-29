@@ -48,6 +48,9 @@ jobs:
       - name: Execute pytest test suite
         run: uv run --no-sync python -m pytest -q
 
+      - name: Post-test clean working tree check
+        run: uv run --no-sync python scripts/check_repo_cleanliness.py
+
   status-register-traceability:
     name: Status Register & Traceability Gate
     runs-on: ubuntu-latest
@@ -71,21 +74,19 @@ jobs:
         run: uv sync --locked --extra test --extra amg
 
       - name: Generate authoritative status register
-        run: uv run --no-sync python scripts/generate_status_register.py --output results/status_register.json
+        run: uv run --no-sync python scripts/generate_status_register.py --output "${{ runner.temp }}/status_register.json"
 
       - name: Verify status register and enforce traceability
-        run: uv run --no-sync python scripts/generate_status_register.py --check --input results/status_register.json
+        run: uv run --no-sync python scripts/generate_status_register.py --check --input "${{ runner.temp }}/status_register.json"
 
       - name: Post-test clean working tree check
-        run: |
-          git status --porcelain
-          test -z "$(git status --porcelain)"
+        run: uv run --no-sync python scripts/check_repo_cleanliness.py
 
       - name: Upload Status Register Artifact
         uses: actions/upload-artifact@v4
         with:
           name: status-register-${{ github.sha }}
-          path: results/status_register.json
+          path: ${{ runner.temp }}/status_register.json
 
   upstream-dependency-drift:
     name: Upstream Dependency Drift Check
@@ -134,10 +135,10 @@ jobs:
         run: uv sync --locked --extra test --extra amg
 
       - name: Run test suite with branch coverage report
-        run: uv run --no-sync python -m pytest --cov=src/gdec --cov-branch --cov-report=term --cov-report=json:coverage.json tests/
+        run: uv run --no-sync python -m pytest --cov=src/gdec --cov-branch --cov-report=term --cov-report="json:${{ runner.temp }}/coverage.json" tests/
 
       - name: Enforce branch coverage ratcheting floor
-        run: uv run --no-sync python scripts/check_branch_coverage.py --coverage-json coverage.json --baseline research/wp2/coverage-baseline.json
+        run: uv run --no-sync python scripts/check_branch_coverage.py --coverage-json "${{ runner.temp }}/coverage.json" --baseline research/wp2/coverage-baseline.json
 
       - name: Run coverage gate negative tests
         run: uv run --no-sync python -m pytest -v tests/verification/test_coverage_gate.py
@@ -146,10 +147,13 @@ jobs:
         run: uv run --no-sync python -m pytest -v tests/verification/test_mutation_resilience.py
 
       - name: Run targeted production-function runtime mutation campaign
-        run: uv run --no-sync python scripts/run_mutation_campaign.py --output results/mutation_campaign_report.json
+        run: uv run --no-sync python scripts/run_mutation_campaign.py --output "${{ runner.temp }}/mutation_campaign_report.json"
+
+      - name: Post-test clean working tree check
+        run: uv run --no-sync python scripts/check_repo_cleanliness.py
 
       - name: Upload Mutation Campaign Artifact
         uses: actions/upload-artifact@v4
         with:
           name: mutation-campaign-${{ github.sha }}
-          path: results/mutation_campaign_report.json
+          path: ${{ runner.temp }}/mutation_campaign_report.json

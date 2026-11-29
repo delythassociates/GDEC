@@ -1425,10 +1425,19 @@ def run_campaign(mutants_def: Optional[List[MutantSpec]] = None) -> Dict[str, An
     for stats in per_module.values():
         stats["kill_rate"] = stats["killed"] / stats["total"] if stats["total"] > 0 else 0.0
 
+    import subprocess
+    try:
+        src_rev = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=repo_root, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except Exception:
+        src_rev = "unknown"
+
     return {
         "campaign_type": "targeted_production_ast_and_runtime_mutation",
         "scope": f"{len(per_module)} core production modules ({total} targeted mutants)",
         "excluded_areas": "Whole-repository AST source mutation (mutmut restricted on Windows per issue #397)",
+        "source_revision": src_rev,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "baseline_validated": True,
         "total_mutants": total,
