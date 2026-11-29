@@ -1,10 +1,11 @@
 # GDEC — WP2 Remediation Swarm: Stage 1 Closure & Owner-Acceptance Readiness Package
 
 **Repository:** `delythassociates/GDEC`  
-**Branch:** `research/wp2-audit-swarm` (branched from `origin/research/wp2-residual-gate-closure` @ `053ca59dd516bce42f841cd58a34301b55c2a8b1`)  
+**Stage 1 Branch:** `research/wp2-audit-swarm` (CI run `46191812949` on `2dce0210073d9d99d3f514642cf7fc49872b1257`, `15/15` jobs `success`)  
+**Final Closeout Branch:** `research/wp2-stage1-final-closeout`  
 **Stage 0 Baseline Commit:** `7d1d2b1`  
 **Stage 1 Combined Merge Commit:** `033a8e697fe27b42871efeccb69b47531b2e29df`  
-**Owner Acceptance Status:** **PENDING** (Ready for independent owner acceptance; no merge to `main`, no WP4 start)
+**Owner Acceptance Status:** **PENDING** (Closeout & independent review in progress; no merge to `main`, no WP4 start)
 
 ---
 
@@ -27,10 +28,11 @@
 ---
 
 ## 3. Combined Verification & Independent Review
-- **Full Pytest Suite:** **`492 passed, 14 skipped, 0 failed`** (`242.45s` with `--cov-branch`; `209.53s` standalone). All `14` skips are CUDA hardware-absence skips (`12` in `tests/test_cuda_backend.py`, `2` in `tests/test_phase5_1_1_adversarial.py`).
+- **Historical CI (`2dce021`):** GitHub Actions run `46191812949` completed **`15/15` jobs `success`**.
+- **Full Pytest Suite (Closeout Revalidation):** **`495 passed, 14 skipped, 0 failed`** (`350.85s` with `--cov-branch`). All `14` skips are CUDA hardware-absence skips (`12` in `tests/test_cuda_backend.py`, `2` in `tests/test_phase5_1_1_adversarial.py`), NOT GPU execution evidence.
 - **Branch Coverage Gate (`scripts/check_branch_coverage.py`):** **`64.04% (1186/1852 branches)`** >= `62.15%` baseline floor (`[PASS]`).
-- **Targeted Mutation Campaign (`scripts/run_mutation_campaign.py`):** **`33/33` killed (`100.0%`)**, `0` survived, `0` invalid, `0` errors.
-- **Independent Technical Review:** [WP2_STAGE_1_INDEPENDENT_REVIEW.md](WP2_STAGE_1_INDEPENDENT_REVIEW.md) — **Final Verdict: PASS**.
+- **Targeted Mutation Campaign (`scripts/run_mutation_campaign.py`):** **`33/33` killed (`100.0%`)**, `0` survived, `0` invalid, `0` errors (`source_revision` recorded). Targeted scope only; not whole-repo AST mutation.
+- **Independent Technical Review:** [WP2_STAGE_1_INDEPENDENT_REVIEW.md](WP2_STAGE_1_INDEPENDENT_REVIEW.md) and [WP2_FINAL_INDEPENDENT_REVIEWER_REPORT.md](WP2_FINAL_INDEPENDENT_REVIEWER_REPORT.md).
 
 ---
 
@@ -39,9 +41,8 @@
 2. Targeted mutation campaign (`33/33`) covers selected AST/runtime targets across 8 FEM + 4 DSE/EIR modules, not whole-repository AST mutation.
 3. `14` CUDA tests skipped on non-GPU runners are not GPU execution evidence.
 4. `LinearElasticitySolver.solve()` remains rectangular-only (`KirschBenchmark` uses `assemble_stiffness` + `FEMSolution` + `PostProcessor`).
-5. `SYSTEM_CAPABILITIES` in `status_register.py` still points `REF-05`/`REF-06`/mutation capabilities to the legacy suite files rather than `test_wp2_stage1_*.py` (non-blocking).
 
 ---
 
 ## 5. Final Stage 1 Readiness
-**READY FOR INDEPENDENT OWNER ACCEPTANCE** (pending final CI run on pushed commit; no merge to `main`, no WP4 start).
+**PASS WITH CONDITIONS — READY FOR OWNER REVIEW** (pending final closeout CI run on pushed commit; no merge to `main`, no WP4 start).
